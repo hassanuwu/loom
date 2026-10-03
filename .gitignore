@@ -1,0 +1,18 @@
+# Vercel link (machine-specific)
+.vercel/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local SQLite database (Vercel seeds its own in /tmp)
+data/*.db
+
+# Claude Code local preview config
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db

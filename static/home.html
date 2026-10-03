@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Saurer Tracker</title>
+<meta name="description" content="Saurer Tracker keeps daily embroidery machine output, gate passes and raw stock purchases in one shared record." />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist-sans@5/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist-sans@5/600.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css" />
+<style>
+  /* Tokens: light by default, dark via system preference. Accent matches the dashboard (#5b8cff). */
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-2: #eaeef7;
+    --border: #d9dfec;
+    --text: #121826;
+    --muted: #4f5a72;
+    --accent: #2f63e0;
+    --accent-ink: #ffffff;
+    --accent-soft: rgba(47, 99, 224, 0.10);
+    --shadow: 0 18px 40px -24px rgba(31, 52, 110, 0.35);
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d121c;
+      --surface: #151c2b;
+      --surface-2: #1c2539;
+      --border: #273250;
+      --text: #e8ecf6;
+      --muted: #9aa3b8;
+      --accent: #5b8cff;
+      --accent-ink: #0b1020;
+      --accent-soft: rgba(91, 140, 255, 0.14);
+      --shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.7);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Geist Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* Navigation */
+  .nav {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav .wrap { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { font-weight: 600; font-size: 1.05rem; text-decoration: none; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+  .brand i { color: var(--accent); font-size: 1.3rem; }
+  .nav-links { display: flex; gap: 4px; }
+  .nav-links a {
+    text-decoration: none; font-size: 0.92rem; color: var(--muted);
+    padding: 8px 12px; border-radius: 999px; transition: color .2s, background .2s;
+  }
+  .nav-links a:hover { color: var(--text); background: var(--surface-2); }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+    font: inherit; font-weight: 600; font-size: 0.98rem; text-decoration: none;
+    padding: 12px 22px; border-radius: 999px; border: 1px solid transparent;
+    transition: transform .25s cubic-bezier(.16,1,.3,1), background .2s, border-color .2s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .btn-primary:hover { transform: translateY(-1px); }
+  .btn-ghost { border-color: var(--border); color: var(--text); background: var(--surface); }
+  .btn-ghost:hover { border-color: var(--accent); }
+
+  /* Hero */
+  .hero { text-align: center; padding: 96px 0 72px; }
+  .hero h1 {
+    font-size: clamp(2.4rem, 6vw, 4.2rem); line-height: 1.05; letter-spacing: -0.035em;
+    font-weight: 600; margin: 0 auto 20px; max-width: 14ch;
+  }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero p { font-size: 1.15rem; color: var(--muted); max-width: 46ch; margin: 0 auto 32px; }
+  .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  /* Live counts */
+  .counts {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    max-width: 720px; margin: 0 auto; border: 1px solid var(--border);
+    border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow);
+  }
+  .count { padding: 22px 16px; text-align: center; }
+  .count + .count { border-left: 1px solid var(--border); }
+  .count .num { font-size: 2rem; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; min-height: 2.6rem; display: flex; align-items: center; justify-content: center; }
+  .count .lbl { font-size: 0.9rem; color: var(--muted); }
+  .skeleton { display: inline-block; width: 52px; height: 28px; border-radius: 8px; background: linear-gradient(90deg, var(--surface-2), var(--border), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+  .counts-note { text-align: center; color: var(--muted); font-size: 0.88rem; margin: 14px 0 0; min-height: 1.3em; }
+
+  /* Sections */
+  section { padding: 104px 0 0; }
+  .section-head { text-align: center; margin: 0 auto 44px; max-width: 620px; }
+  .section-head h2 { font-size: clamp(1.8rem, 3.6vw, 2.5rem); letter-spacing: -0.03em; line-height: 1.15; margin: 0 0 12px; font-weight: 600; }
+  .section-head p { color: var(--muted); margin: 0; font-size: 1.05rem; }
+
+  /* Tools bento: 1 large + 2 stacked */
+  .tools { display: grid; grid-template-columns: 1.3fr 1fr; grid-template-rows: 1fr 1fr; gap: 16px; }
+  .tool {
+    position: relative; display: flex; flex-direction: column; gap: 10px;
+    padding: 28px; border-radius: var(--radius); border: 1px solid var(--border);
+    background: var(--surface); text-decoration: none; overflow: hidden;
+    transition: transform .35s cubic-bezier(.16,1,.3,1), border-color .2s;
+  }
+  .tool:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .tool .ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 1.4rem; }
+  .tool h3 { margin: 6px 0 0; font-size: 1.3rem; letter-spacing: -0.02em; font-weight: 600; }
+  .tool p { margin: 0; color: var(--muted); max-width: 42ch; }
+  .tool .go { margin-top: auto; padding-top: 12px; font-weight: 600; color: var(--accent); display: inline-flex; align-items: center; gap: 6px; }
+  .tool .go i { transition: transform .25s cubic-bezier(.16,1,.3,1); }
+  .tool:hover .go i { transform: translateX(4px); }
+  .tool.main { grid-row: span 2; padding: 36px; background:
+      radial-gradient(120% 90% at 100% 100%, var(--accent-soft), transparent 60%),
+      var(--surface); }
+  .tool.main h3 { font-size: 1.75rem; }
+  .tool.main ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; color: var(--muted); }
+  .tool.main li { display: flex; gap: 10px; align-items: flex-start; }
+  .tool.main li i { color: var(--accent); margin-top: 3px; }
+  .tool.alt { background: var(--surface-2); }
+
+  /* How it works: centered vertical flow */
+  .flow { max-width: 560px; margin: 0 auto; display: grid; gap: 0; }
+  .step { display: grid; grid-template-columns: 48px 1fr; gap: 18px; position: relative; padding-bottom: 32px; }
+  .step:last-child { padding-bottom: 0; }
+  .step:not(:last-child)::before { content: ""; position: absolute; left: 23px; top: 50px; bottom: 6px; width: 2px; background: var(--border); }
+  .step .dot { width: 48px; height: 48px; border-radius: 999px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); color: var(--accent); font-size: 1.25rem; }
+  .step h3 { margin: 10px 0 4px; font-size: 1.1rem; font-weight: 600; }
+  .step p { margin: 0; color: var(--muted); }
+
+  /* Closing CTA */
+  .closing { text-align: center; padding: 112px 0 96px; }
+  .closing h2 { font-size: clamp(1.8rem, 3.6vw, 2.5rem); letter-spacing: -0.03em; margin: 0 0 24px; font-weight: 600; }
+
+  footer { border-top: 1px solid var(--border); padding: 28px 0; color: var(--muted); font-size: 0.9rem; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  footer nav { display: flex; gap: 18px; }
+  footer a { text-decoration: none; }
+  footer a:hover { color: var(--text); }
+
+  /* Motion: entry and scroll reveal, disabled for reduced motion */
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero > * { animation: rise .8s cubic-bezier(.16,1,.3,1) both; }
+    .hero > :nth-child(2) { animation-delay: .08s; }
+    .hero > :nth-child(3) { animation-delay: .16s; }
+    .reveal { opacity: 0; transform: translateY(20px); transition: opacity .8s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1); transition-delay: calc(var(--i, 0) * 80ms); }
+    .reveal.in { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .skeleton { animation: none; }
+  }
+
+  /* Mobile */
+  @media (max-width: 767px) {
+    .nav-links a.hide-sm { display: none; }
+    .hero { padding: 64px 0 48px; }
+    .count { padding: 18px 8px; }
+    .count .num { font-size: 1.6rem; }
+    .count .lbl { font-size: 0.8rem; }
+    .tools { grid-template-columns: 1fr; grid-template-rows: none; }
+    .tool.main { grid-row: auto; padding: 28px; }
+    section { padding-top: 80px; }
+    .wrap { padding: 0 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/ui/home.html"><i class="ti ti-needle-thread" aria-hidden="true"></i>Saurer Tracker</a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="/ui/">Dashboard</a>
+      <a href="/ui/gatepass.html" class="hide-sm">Gate Pass</a>
+      <a href="/ui/rawstock.html" class="hide-sm">Raw Stock</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="hero">
+      <h1>Every stitch, every shift, <em>on record.</em></h1>
+      <p>One place to log daily Saurer machine output, outgoing gate passes and raw stock purchases.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="/ui/">Open dashboard <i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+        <a class="btn btn-ghost" href="#how">How it works</a>
+      </div>
+    </div>
+
+    <div class="counts reveal" aria-live="polite">
+      <div class="count"><div class="num" id="cMachines"><span class="skeleton"></span></div><div class="lbl">Machines</div></div>
+      <div class="count"><div class="num" id="cGate"><span class="skeleton"></span></div><div class="lbl">Gate passes</div></div>
+      <div class="count"><div class="num" id="cStock"><span class="skeleton"></span></div><div class="lbl">Stock purchases</div></div>
+    </div>
+    <p class="counts-note" id="countsNote"></p>
+  </div>
+
+  <section id="tools">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Three tools, one record</h2>
+        <p>Each part of the floor has its own page. All of them save to the same database.</p>
+      </div>
+
+      <div class="tools">
+        <a class="tool main reveal" href="/ui/">
+          <span class="ico"><i class="ti ti-layout-dashboard" aria-hidden="true"></i></span>
+          <h3>Production Dashboard</h3>
+          <p>The daily log for every machine, split into day and night shifts.</p>
+          <ul>
+            <li><i class="ti ti-check" aria-hidden="true"></i>Design, stitches and notes for each shift</li>
+            <li><i class="ti ti-check" aria-hidden="true"></i>Month summary with active and idle days</li>
+            <li><i class="ti ti-check" aria-hidden="true"></i>Jump to any date in seconds</li>
+          </ul>
+          <span class="go">Open dashboard <i class="ti ti-arrow-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="tool reveal" style="--i:1" href="/ui/gatepass.html">
+          <span class="ico"><i class="ti ti-truck-delivery" aria-hidden="true"></i></span>
+          <h3>Gate Pass</h3>
+          <p>Record every outgoing shipment: who it went to, the design, pieces and weight.</p>
+          <span class="go">Open gate passes <i class="ti ti-arrow-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="tool alt reveal" style="--i:2" href="/ui/rawstock.html">
+          <span class="ico"><i class="ti ti-packages" aria-hidden="true"></i></span>
+          <h3>Raw Stock</h3>
+          <p>Track material purchases with quantity, price and supplier in one list.</p>
+          <span class="go">Open raw stock <i class="ti ti-arrow-right" aria-hidden="true"></i></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>How it works</h2>
+        <p>Logging a shift takes under a minute.</p>
+      </div>
+      <div class="flow">
+        <div class="step reveal">
+          <span class="dot"><i class="ti ti-settings" aria-hidden="true"></i></span>
+          <div><h3>Pick a machine</h3><p>Choose the Saurer machine from the list, or add a new one.</p></div>
+        </div>
+        <div class="step reveal" style="--i:1">
+          <span class="dot"><i class="ti ti-pencil" aria-hidden="true"></i></span>
+          <div><h3>Log the shift</h3><p>Enter the day or night shift details and save.</p></div>
+        </div>
+        <div class="step reveal" style="--i:2">
+          <span class="dot"><i class="ti ti-chart-bar" aria-hidden="true"></i></span>
+          <div><h3>Review the month</h3><p>The month summary updates on its own as entries come in.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap closing reveal">
+    <h2>Ready to log today's shift?</h2>
+    <a class="btn btn-primary" href="/ui/">Open dashboard <i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Saurer Tracker</span>
+    <nav aria-label="Footer">
+      <a href="/ui/">Dashboard</a>
+      <a href="/ui/gatepass.html">Gate Pass</a>
+      <a href="/ui/rawstock.html">Raw Stock</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  // Live counts from the API, with skeleton loading and an inline error state.
+  (async () => {
+    const set = (id, v) => { document.getElementById(id).textContent = v; };
+    try {
+      const [m, g, s] = await Promise.all(
+        ["/api/machines", "/api/gatepasses", "/api/rawstock"].map(u =>
+          fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }))
+      );
+      set("cMachines", m.length); set("cGate", g.length); set("cStock", s.length);
+      document.getElementById("countsNote").textContent = "Live from the tracker database.";
+    } catch {
+      ["cMachines", "cGate", "cStock"].forEach(id => set(id, "-"));
+      document.getElementById("countsNote").textContent = "Counts are unavailable right now. The tools still open normally.";
+    }
+  })();
+
+  // Scroll reveal via IntersectionObserver.
+  const els = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.2 });
+    els.forEach(el => io.observe(el));
+  } else {
+    els.forEach(el => el.classList.add("in"));
+  }
+</script>
+</body>
+</html>

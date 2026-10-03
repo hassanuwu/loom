@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Raw Stock</title>
+<style>
+  :root {
+    --bg: #0f1420;
+    --panel: #171e2e;
+    --panel-2: #1e2740;
+    --border: #2a3450;
+    --text: #e8ecf6;
+    --muted: #8a92a8;
+    --accent: #5b8cff;
+    --accent-2: #34d399;
+    --danger: #f87171;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: linear-gradient(180deg, #0b0f18, var(--bg));
+    color: var(--text);
+    min-height: 100vh;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) var(--panel-2);
+  }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--panel-2); }
+  ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 8px; border: 2px solid var(--panel-2); }
+  header {
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(23, 30, 46, 0.6);
+    backdrop-filter: blur(6px);
+  }
+  header h1 { margin: 0; font-size: 1.35rem; letter-spacing: 0.3px; }
+  header h1 span { color: var(--accent); }
+  header .sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+  main { padding: 24px 28px 60px; max-width: 1200px; margin: 0 auto; }
+  a.back-btn {
+    display: inline-block; text-decoration: none; background: var(--panel-2);
+    border: 1px solid var(--border); color: var(--text); padding: 9px 16px;
+    border-radius: 8px; font-weight: 600; font-size: 0.9rem;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  a.back-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 20px;
+  }
+  .panel h2 { margin: 0 0 14px; font-size: 1rem; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  select, input, textarea, button {
+    font-family: inherit; font-size: 0.9rem; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+  }
+  button {
+    cursor: pointer; background: var(--accent); border: none; color: #fff; font-weight: 600;
+    padding: 9px 16px; transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  button:hover { filter: brightness(1.12); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(91, 140, 255, 0.25); }
+  button:active { transform: translateY(0) scale(0.97); filter: brightness(0.95); box-shadow: none; }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button.danger { background: var(--danger); }
+  button.small { padding: 5px 10px; font-size: 0.8rem; }
+
+  .entry-form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .entry-form .full { grid-column: 1 / -1; }
+  .form-actions { grid-column: 1 / -1; display: flex; gap: 10px; margin-top: 4px; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 4px;
+  }
+  .stat-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .stat-card .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-card .value { font-size: 1.6rem; font-weight: 700; margin-top: 6px; color: var(--accent); }
+
+  .table-wrap { overflow-x: auto; overflow-y: auto; max-height: 420px; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+  tbody tr:hover { background: var(--panel-2); }
+  .empty { color: var(--muted); padding: 20px; text-align: center; }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: var(--panel-2);
+    border: 1px solid var(--border); padding: 12px 18px; border-radius: 8px;
+    color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: none; z-index: 50;
+  }
+  .toast.show { display: block; }
+  .toast.error { border-color: var(--danger); color: var(--danger); }
+  .toast.success { border-color: var(--accent-2); color: var(--accent-2); }
+
+  @media (max-width: 700px) { .entry-form { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Raw <span>Stock</span></h1>
+    <div class="sub">Buying raw stock for machines</div>
+  </div>
+  <a class="back-btn" href="/ui/">&larr; Dashboard</a>
+</header>
+
+<main>
+  <div class="panel">
+    <div class="stats">
+      <div class="stat-card">
+        <div class="label">Total Spent</div>
+        <div class="value" id="statTotal">–</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Purchases</div>
+        <div class="value" id="statCount">–</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>New Purchase</h2>
+    <form class="entry-form" id="rsForm">
+      <div class="field"><label>Date</label><input type="date" name="entry_date" /></div>
+      <div class="field"><label>Qty</label><input type="number" step="0.01" name="qty" /></div>
+      <div class="field"><label>Price</label><input type="number" step="0.01" name="price" /></div>
+      <div class="field"><label>Total</label><input type="number" step="0.01" name="total" /></div>
+      <div class="field full"><label>Description</label><input name="desc" /></div>
+      <div class="field"><label>Name</label><input name="name" /></div>
+      <div class="field"><label>R.Stock</label><input name="r_stock" /></div>
+      <div class="field"><label>Remarks</label><input name="remarks" /></div>
+      <div class="field"><label>Remarks 2</label><input name="remarks2" /></div>
+      <div class="form-actions">
+        <button type="submit">Add Purchase</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>All Purchases</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th><th>Qty</th><th>Price</th><th>Total</th><th>Description</th>
+            <th>Name</th><th>R.Stock</th><th>Remarks</th><th>Remarks 2</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="rsBody"></tbody>
+      </table>
+      <div class="empty" id="rsEmpty" style="display:none;">No raw stock records yet.</div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const els = {
+  form: document.getElementById("rsForm"),
+  body: document.getElementById("rsBody"),
+  empty: document.getElementById("rsEmpty"),
+  toast: document.getElementById("toast"),
+  statTotal: document.getElementById("statTotal"),
+  statCount: document.getElementById("statCount"),
+};
+
+function showToast(msg, type = "") {
+  els.toast.textContent = msg;
+  els.toast.className = "toast show " + type;
+  setTimeout(() => els.toast.classList.remove("show"), 3000);
+}
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail ?? detail; } catch (e) {}
+    throw new Error(detail);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+const NUMERIC_FIELDS = ["qty", "price", "total"];
+
+async function refresh() {
+  try {
+    const rows = await api("/api/rawstock");
+    const totalSpent = rows.reduce((sum, r) => sum + (r.total || 0), 0);
+    els.statTotal.textContent = totalSpent.toLocaleString(undefined, { maximumFractionDigits: 0 });
+    els.statCount.textContent = rows.length;
+
+    if (rows.length === 0) {
+      els.body.innerHTML = "";
+      els.empty.style.display = "block";
+      return;
+    }
+    els.empty.style.display = "none";
+    els.body.innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.entry_date ?? ""}</td>
+        <td>${r.qty ?? ""}</td>
+        <td>${r.price ?? ""}</td>
+        <td>${r.total ? r.total.toLocaleString() : ""}</td>
+        <td>${r.desc ?? ""}</td>
+        <td>${r.name ?? ""}</td>
+        <td>${r.r_stock ?? ""}</td>
+        <td>${r.remarks ?? ""}</td>
+        <td>${r.remarks2 ?? ""}</td>
+        <td><button type="button" class="danger small" data-id="${r.id}">🗑</button></td>
+      </tr>
+    `).join("");
+  } catch (e) {
+    showToast("Failed to load: " + e.message, "error");
+  }
+}
+
+els.form.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(els.form);
+  const body = {};
+  for (const [key, val] of fd.entries()) {
+    if (val === "") { body[key] = null; continue; }
+    body[key] = NUMERIC_FIELDS.includes(key) ? Number(val) : val;
+  }
+  try {
+    await api("/api/rawstock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    els.form.reset();
+    showToast("Purchase added", "success");
+    await refresh();
+  } catch (e) {
+    showToast("Save failed: " + e.message, "error");
+  }
+});
+
+els.body.addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button[data-id]");
+  if (!btn) return;
+  if (!confirm("Delete this purchase record?")) return;
+  try {
+    await api(`/api/rawstock/${btn.dataset.id}`, { method: "DELETE" });
+    showToast("Deleted", "success");
+    await refresh();
+  } catch (e) {
+    showToast("Delete failed: " + e.message, "error");
+  }
+});
+
+refresh();
+</script>
+
+</body>
+</html>

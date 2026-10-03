@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Saurer Tracker</title>
+<style>
+  :root {
+    --bg: #0f1420;
+    --panel: #171e2e;
+    --panel-2: #1e2740;
+    --border: #2a3450;
+    --text: #e8ecf6;
+    --muted: #8a92a8;
+    --accent: #5b8cff;
+    --accent-2: #34d399;
+    --danger: #f87171;
+    --highlight: #3a3312;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: linear-gradient(180deg, #0b0f18, var(--bg));
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(23, 30, 46, 0.6);
+    backdrop-filter: blur(6px);
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    letter-spacing: 0.3px;
+  }
+  header h1 span { color: var(--accent); }
+  header .sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+  main { padding: 24px 28px 60px; max-width: 1200px; margin: 0 auto; }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  select, input, textarea, button {
+    font-family: inherit;
+    font-size: 0.9rem;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  select:focus, input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button {
+    cursor: pointer;
+    background: var(--accent);
+    border: none;
+    color: #fff;
+    font-weight: 600;
+    padding: 9px 16px;
+    transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  button:hover { filter: brightness(1.12); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(91, 140, 255, 0.25); }
+  button:active { transform: translateY(0) scale(0.97); filter: brightness(0.95); box-shadow: none; }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button.secondary:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); }
+  button.small { padding: 5px 10px; font-size: 0.8rem; }
+  button.danger { background: var(--danger); }
+  button.danger:hover { box-shadow: 0 4px 12px rgba(248, 113, 113, 0.3); }
+
+  .nav-link {
+    display: inline-block; text-decoration: none; font-weight: 600; font-size: 0.85rem;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 14px; border-radius: 999px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  .nav-link:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(91, 140, 255, 0.2); border-color: var(--accent); }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    transition: box-shadow 0.3s, border-color 0.3s;
+  }
+  .stat-card .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-card .value { font-size: 1.6rem; font-weight: 700; margin-top: 6px; }
+  .stat-card.total .value { color: var(--accent); }
+  .stat-card.active .value { color: var(--accent-2); }
+  .stat-card.idle .value { color: var(--danger); }
+  .stat-card.day-highlight { border-color: #f5d90a; box-shadow: 0 0 0 2px rgba(245, 217, 10, 0.35); }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .toolbar, .panel { animation: fadeInUp 0.4s ease both; }
+  .toolbar { animation-delay: 0s; }
+  .panel:nth-of-type(1) { animation-delay: 0.05s; }
+  .panel:nth-of-type(2) { animation-delay: 0.1s; }
+  .panel:nth-of-type(3) { animation-delay: 0.15s; }
+  .panel:nth-of-type(4) { animation-delay: 0.2s; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 20px;
+    transition: border-color 0.2s ease;
+  }
+  .panel h2 { margin: 0 0 14px; font-size: 1rem; color: var(--text); }
+  .panel h2 small { color: var(--muted); font-weight: 400; }
+
+  .search-row { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 14px; flex-wrap: wrap; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+  tbody tr { transition: background 0.15s ease; }
+  tbody tr:hover { background: var(--panel-2); cursor: pointer; }
+  tbody tr.row-highlight { background: var(--highlight); animation: flash 1.6s ease-out 2; }
+  .row-delete-btn { transition: transform 0.15s ease, filter 0.15s ease; }
+  .row-delete-btn:hover { transform: scale(1.12); filter: brightness(1.15); }
+  @keyframes flash {
+    0% { background: rgba(245, 217, 10, 0.45); }
+    100% { background: var(--highlight); }
+  }
+  .table-wrap {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: 190px; /* header rows + ~3 data rows, then scrolls */
+    border-radius: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) var(--panel-2);
+  }
+  .table-wrap::-webkit-scrollbar { width: 10px; height: 10px; }
+  .table-wrap::-webkit-scrollbar-track { background: var(--panel-2); border-radius: 8px; }
+  .table-wrap::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 8px; border: 2px solid var(--panel-2); }
+  .table-wrap::-webkit-scrollbar-thumb:hover { background: #7ba3ff; }
+  .table-wrap::-webkit-scrollbar-corner { background: var(--panel-2); }
+
+  * { scrollbar-width: thin; scrollbar-color: var(--accent) var(--panel-2); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--panel-2); }
+  ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 8px; border: 2px solid var(--panel-2); }
+  ::-webkit-scrollbar-thumb:hover { background: #7ba3ff; }
+  .shift-day { color: var(--accent); font-weight: 600; }
+  .shift-night { color: #a78bfa; font-weight: 600; }
+  .totalcell { font-weight: 700; }
+
+  .shift-box { margin-bottom: 18px; }
+  .shift-box:last-child { margin-bottom: 0; }
+  .shift-box h3 { margin: 0 0 8px; font-size: 0.85rem; }
+
+  .entry-form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .entry-form .full { grid-column: 1 / -1; }
+  .entry-form fieldset { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .entry-form legend { padding: 0 6px; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-actions { grid-column: 1 / -1; display: flex; gap: 10px; margin-top: 4px; }
+
+  .empty { color: var(--muted); padding: 20px; text-align: center; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+  .status-badge.running { background: rgba(52, 211, 153, 0.12); border-color: var(--accent-2); color: var(--accent-2); }
+  .status-badge.idle { background: rgba(248, 113, 113, 0.12); border-color: var(--danger); color: var(--danger); }
+  .status-badge.unknown { background: var(--panel-2); border-color: var(--border); color: var(--muted); }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: var(--panel-2);
+    border: 1px solid var(--border); padding: 12px 18px; border-radius: 8px;
+    color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: none; z-index: 50;
+  }
+  .toast.show { display: block; }
+  .toast.error { border-color: var(--danger); color: var(--danger); }
+  .toast.success { border-color: var(--accent-2); color: var(--accent-2); }
+
+  /* ---- Full-page entry detail view ---- */
+  #detailPage {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 100;
+    overflow-y: auto;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(12px);
+    transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
+  }
+  #detailPage.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+  .detail-header {
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(23, 30, 46, 0.6);
+    position: sticky;
+    top: 0;
+  }
+  .detail-header .back-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  .detail-titles { text-align: right; }
+  .detail-titles .weekday { font-size: 1.3rem; font-weight: 700; }
+  .detail-titles .date { color: var(--muted); font-size: 0.9rem; }
+  .detail-body { max-width: 900px; margin: 0 auto; padding: 24px 28px 60px; }
+  .detail-actions { display: flex; gap: 10px; }
+
+  .shift-block { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 18px; }
+  .shift-block h3 { margin: 0 0 14px; font-size: 0.95rem; }
+  .shift-block.day-block h3 { color: var(--accent); }
+  .shift-block.night-block h3 { color: #a78bfa; }
+  .kv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .kv-grid .full { grid-column: 1 / -1; }
+  .kv { display: flex; flex-direction: column; gap: 4px; }
+  .kv label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .kv .display-val { font-size: 0.95rem; min-height: 22px; padding: 4px 2px; border-bottom: 1px dashed transparent; }
+  .kv input { display: none; }
+  #detailPage.editing .kv .display-val { display: none; }
+  #detailPage.editing .kv input { display: block; }
+  #detailPage:not(.editing) .kv input { display: none; }
+
+  @media (max-width: 700px) {
+    .entry-form, .entry-form fieldset { grid-template-columns: repeat(2, 1fr); }
+    .kv-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Sau<span>rer</span> Tracker</h1>
+    <div class="sub" id="todayDate">&nbsp;</div>
+  </div>
+  <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+    <a class="nav-link" href="/ui/home.html">Home</a>
+    <a class="nav-link" href="/ui/gatepass.html">Gate Pass</a>
+    <a class="nav-link" href="/ui/rawstock.html">Raw Stock</a>
+    <span class="badge status-badge" id="machineStatus">status: —</span>
+    <span class="badge" id="apiStatus">checking API…</span>
+  </div>
+</header>
+
+<main>
+
+  <div class="toolbar">
+    <div class="field">
+      <label for="machineSelect">Machine</label>
+      <div style="display:flex; gap:6px;">
+        <select id="machineSelect"></select>
+        <button type="button" class="danger small" id="deleteMachineBtn" title="Delete this machine">Delete</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="newMachineName">Add machine</label>
+      <div style="display:flex; gap:6px;">
+        <input id="newMachineName" placeholder="e.g. Saurer 2" style="width:140px;" />
+        <button class="secondary" id="addMachineBtn">Add</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="yearSelect">Year</label>
+      <select id="yearSelect"></select>
+    </div>
+    <div class="field">
+      <label for="monthSelect">Month</label>
+      <select id="monthSelect"></select>
+    </div>
+    <div class="field">
+      <button id="newEntryBtn">+ New Entry</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Find a Date</h2>
+    <div class="search-row">
+      <div class="field">
+        <label for="searchDate">Date</label>
+        <input type="date" id="searchDate" />
+      </div>
+      <button class="secondary" id="searchBtn">Highlight day</button>
+      <button class="secondary" id="searchClearBtn">Clear</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Month Summary</h2>
+    <div class="stats">
+      <div class="stat-card total" id="statCardTotal">
+        <div class="label">Total Stitches</div>
+        <div class="value" id="statTotal">–</div>
+      </div>
+      <div class="stat-card active" id="statCardActive">
+        <div class="label">Active Days</div>
+        <div class="value" id="statActive">–</div>
+      </div>
+      <div class="stat-card" id="statCardAvg">
+        <div class="label">Avg / Active Day</div>
+        <div class="value" id="statAvg">–</div>
+      </div>
+      <div class="stat-card" id="statCardLaceCount">
+        <div class="label">Lace Count</div>
+        <div class="value" id="statLaceCount">–</div>
+      </div>
+      <div class="stat-card" id="statCardNeedleDown">
+        <div class="label">Needle Down</div>
+        <div class="value" id="statNeedleDown">–</div>
+      </div>
+      <div class="stat-card" id="statCardNeedleBroken">
+        <div class="label">Needle Broken</div>
+        <div class="value" id="statNeedleBroken">–</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="formPanel" style="display:none;">
+    <h2 id="formTitle">New Entry</h2>
+    <form class="entry-form" id="entryForm">
+      <div class="field full">
+        <label for="entryDate">Date</label>
+        <input type="date" id="entryDate" required />
+      </div>
+
+      <fieldset>
+        <legend>Day Shift</legend>
+        <div class="field"><label>Design</label><input name="day_dsn" /></div>
+        <div class="field"><label>Stitches</label><input name="day_st" /></div>
+        <div class="field"><label>Lace Count</label><input type="number" name="day_lc" /></div>
+        <div class="field"><label>Needle Down</label><input type="number" name="day_nd" /></div>
+        <div class="field"><label>Needle Broken</label><input type="number" name="day_nd_bl" /></div>
+        <div class="field"><label>Total Stitches</label><input type="number" name="day_stitches" /></div>
+        <div class="field full"><label>Notes</label><input name="day_notes" /></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Night Shift</legend>
+        <div class="field"><label>Design</label><input name="night_dsn" /></div>
+        <div class="field"><label>Stitches</label><input name="night_st" /></div>
+        <div class="field"><label>Lace Count</label><input type="number" name="night_lc" /></div>
+        <div class="field"><label>Needle Down</label><input type="number" name="night_nd" /></div>
+        <div class="field"><label>Needle Broken</label><input type="number" name="night_nd_bl" /></div>
+        <div class="field"><label>Total Stitches</label><input type="number" name="night_stitches" /></div>
+        <div class="field full"><label>Notes</label><input name="night_notes" /></div>
+      </fieldset>
+
+      <div class="form-actions">
+        <button type="submit">Save Entry</button>
+        <button type="button" class="secondary" id="cancelFormBtn">Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>Entries <small id="entriesSub"></small></h2>
+
+    <div class="shift-box day-box">
+      <h3 class="shift-day">Day Shift</h3>
+      <div class="table-wrap">
+        <table id="dayTable">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Design</th><th>Stitches</th><th>Lace Count</th><th>Needle Down</th><th>Needle Broken</th><th>Notes</th>
+              <th>Day Total</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="dayBody"></tbody>
+        </table>
+        <div class="empty" id="dayEmpty" style="display:none;">No entries for this month yet.</div>
+      </div>
+    </div>
+
+    <div class="shift-box night-box">
+      <h3 class="shift-night">Night Shift</h3>
+      <div class="table-wrap">
+        <table id="nightTable">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Design</th><th>Stitches</th><th>Lace Count</th><th>Needle Down</th><th>Needle Broken</th><th>Notes</th>
+              <th>Running Total</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="nightBody"></tbody>
+        </table>
+        <div class="empty" id="nightEmpty" style="display:none;">No entries for this month yet.</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ===== Full-page read-only / editable entry detail view ===== -->
+<div id="detailPage">
+  <div class="detail-header">
+    <button class="back-btn" id="detailBackBtn">&larr; Back to dashboard</button>
+    <div class="detail-titles">
+      <div class="weekday" id="detailWeekday">—</div>
+      <div class="date" id="detailDate">—</div>
+    </div>
+  </div>
+  <div class="detail-body">
+    <div class="detail-actions" style="justify-content: flex-end; margin-bottom: 16px;">
+      <button class="secondary" id="detailEditBtn">✎ Edit</button>
+      <button id="detailSaveBtn" style="display:none;">Save changes</button>
+      <button class="secondary" id="detailCancelBtn" style="display:none;">Cancel</button>
+    </div>
+
+    <div class="shift-block day-block">
+      <h3>Day Shift</h3>
+      <div class="kv-grid" id="detailDayGrid"></div>
+    </div>
+
+    <div class="shift-block night-block">
+      <h3>Night Shift</h3>
+      <div class="kv-grid" id="detailNightGrid"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = ""; // same-origin
+const els = {
+  machineSelect: document.getElementById("machineSelect"),
+  newMachineName: document.getElementById("newMachineName"),
+  addMachineBtn: document.getElementById("addMachineBtn"),
+  deleteMachineBtn: document.getElementById("deleteMachineBtn"),
+  yearSelect: document.getElementById("yearSelect"),
+  monthSelect: document.getElementById("monthSelect"),
+  newEntryBtn: document.getElementById("newEntryBtn"),
+  formPanel: document.getElementById("formPanel"),
+  formTitle: document.getElementById("formTitle"),
+  entryForm: document.getElementById("entryForm"),
+  entryDate: document.getElementById("entryDate"),
+  cancelFormBtn: document.getElementById("cancelFormBtn"),
+  dayBody: document.getElementById("dayBody"),
+  dayEmpty: document.getElementById("dayEmpty"),
+  nightBody: document.getElementById("nightBody"),
+  nightEmpty: document.getElementById("nightEmpty"),
+  entriesSub: document.getElementById("entriesSub"),
+  statTotal: document.getElementById("statTotal"),
+  statActive: document.getElementById("statActive"),
+  statAvg: document.getElementById("statAvg"),
+  statLaceCount: document.getElementById("statLaceCount"),
+  statNeedleDown: document.getElementById("statNeedleDown"),
+  statNeedleBroken: document.getElementById("statNeedleBroken"),
+  statCards: [
+    document.getElementById("statCardTotal"),
+    document.getElementById("statCardActive"),
+    document.getElementById("statCardAvg"),
+    document.getElementById("statCardLaceCount"),
+    document.getElementById("statCardNeedleDown"),
+    document.getElementById("statCardNeedleBroken"),
+  ],
+  apiStatus: document.getElementById("apiStatus"),
+  todayDate: document.getElementById("todayDate"),
+  machineStatus: document.getElementById("machineStatus"),
+  toast: document.getElementById("toast"),
+  searchDate: document.getElementById("searchDate"),
+  searchBtn: document.getElementById("searchBtn"),
+  searchClearBtn: document.getElementById("searchClearBtn"),
+
+  detailPage: document.getElementById("detailPage"),
+  detailBackBtn: document.getElementById("detailBackBtn"),
+  detailWeekday: document.getElementById("detailWeekday"),
+  detailDate: document.getElementById("detailDate"),
+  detailEditBtn: document.getElementById("detailEditBtn"),
+  detailSaveBtn: document.getElementById("detailSaveBtn"),
+  detailCancelBtn: document.getElementById("detailCancelBtn"),
+  detailDayGrid: document.getElementById("detailDayGrid"),
+  detailNightGrid: document.getElementById("detailNightGrid"),
+};
+
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+const NUMERIC_FIELDS = ["day_lc","day_nd","day_nd_bl","day_stitches","night_lc","night_nd","night_nd_bl","night_stitches"];
+
+const FIELD_DEFS = [
+  { key: "dsn", label: "Design", type: "text" },
+  { key: "st", label: "Stitches", type: "text" },
+  { key: "lc", label: "Lace Count", type: "number" },
+  { key: "nd", label: "Needle Down", type: "number" },
+  { key: "nd_bl", label: "Needle Broken", type: "number" },
+  { key: "stitches", label: "Total Stitches", type: "number" },
+  { key: "notes", label: "Notes", type: "text", full: true },
+];
+
+function showToast(msg, type = "") {
+  els.toast.textContent = msg;
+  els.toast.className = "toast show " + type;
+  setTimeout(() => els.toast.classList.remove("show"), 3000);
+}
+
+async function api(path, opts) {
+  const res = await fetch(API + path, opts);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail ?? detail; } catch (e) {}
+    throw new Error(detail);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+function populateYearMonth() {
+  const now = new Date();
+  const curYear = now.getFullYear();
+  els.yearSelect.innerHTML = "";
+  for (let y = curYear - 3; y <= curYear + 1; y++) {
+    const opt = new Option(y, y, y === curYear, y === curYear);
+    els.yearSelect.add(opt);
+  }
+  els.monthSelect.innerHTML = "";
+  MONTHS.forEach((m, i) => {
+    const opt = new Option(m, i + 1, i + 1 === now.getMonth() + 1, i + 1 === now.getMonth() + 1);
+    els.monthSelect.add(opt);
+  });
+}
+
+async function checkApi() {
+  try {
+    await api("/api/machines");
+    els.apiStatus.textContent = "API connected";
+    els.apiStatus.style.color = "var(--accent-2)";
+  } catch (e) {
+    els.apiStatus.textContent = "API offline";
+    els.apiStatus.style.color = "var(--danger)";
+  }
+}
+
+function setTodayDate() {
+  const now = new Date();
+  const weekday = WEEKDAYS[now.getDay()];
+  const month = MONTHS[now.getMonth()];
+  els.todayDate.textContent = `${weekday}, ${month} ${now.getDate()}, ${now.getFullYear()}`;
+}
+
+function todayStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+async function updateMachineStatus() {
+  const machineId = currentMachineId();
+  if (!machineId) {
+    els.machineStatus.textContent = "status: —";
+    els.machineStatus.className = "badge status-badge unknown";
+    return;
+  }
+  try {
+    const entry = await api(`/api/entries/${machineId}/${todayStr()}`).catch(() => null);
+    const total = entry ? (entry.day_stitches || 0) + (entry.night_stitches || 0) : 0;
+    if (total > 0) {
+      els.machineStatus.textContent = "● Running";
+      els.machineStatus.className = "badge status-badge running";
+    } else {
+      els.machineStatus.textContent = "● Idle today";
+      els.machineStatus.className = "badge status-badge idle";
+    }
+  } catch (e) {
+    els.machineStatus.textContent = "status: unknown";
+    els.machineStatus.className = "badge status-badge unknown";
+  }
+}
+
+async function loadMachines(selectId) {
+  const machines = await api("/api/machines");
+  els.machineSelect.innerHTML = "";
+  if (machines.length === 0) {
+    els.machineSelect.add(new Option("No machines yet", ""));
+    return;
+  }
+  machines.forEach(m => els.machineSelect.add(new Option(m.name, m.id)));
+  if (selectId) els.machineSelect.value = selectId;
+}
+
+function currentMachineId() {
+  const v = els.machineSelect.value;
+  return v ? Number(v) : null;
+}
+
+function clearStatHighlight() {
+  els.statCards.forEach(c => c.classList.remove("day-highlight"));
+}
+
+async function refresh() {
+  const machineId = currentMachineId();
+  const year = Number(els.yearSelect.value);
+  const month = Number(els.monthSelect.value);
+  if (!machineId) {
+    els.dayBody.innerHTML = "";
+    els.nightBody.innerHTML = "";
+    els.dayEmpty.style.display = "block";
+    els.nightEmpty.style.display = "block";
+    ["statTotal","statActive","statAvg","statLaceCount","statNeedleDown","statNeedleBroken"].forEach(id => els[id].textContent = "–");
+    return;
+  }
+
+  els.entriesSub.textContent = `— ${MONTHS[month-1]} ${year}`;
+
+  try {
+    const [entries, stats] = await Promise.all([
+      api(`/api/entries/${machineId}?year=${year}&month=${month}`),
+      api(`/api/stats/${machineId}/${year}/${month}`),
+    ]);
+
+    els.statTotal.textContent = stats.total_stitches.toLocaleString();
+    els.statActive.textContent = stats.active_days;
+    els.statAvg.textContent = stats.avg_per_active_day.toFixed(1);
+    els.statLaceCount.textContent = stats.total_lace_count.toLocaleString();
+    els.statNeedleDown.textContent = stats.total_needle_down.toLocaleString();
+    els.statNeedleBroken.textContent = stats.total_needle_broken.toLocaleString();
+
+    if (entries.length === 0) {
+      els.dayBody.innerHTML = "";
+      els.nightBody.innerHTML = "";
+      els.dayEmpty.style.display = "block";
+      els.nightEmpty.style.display = "block";
+    } else {
+      els.dayEmpty.style.display = "none";
+      els.nightEmpty.style.display = "none";
+      els.dayBody.innerHTML = entries.map(e => `
+        <tr data-date="${e.entry_date}">
+          <td><strong>${e.entry_date}</strong></td>
+          <td>${e.day_dsn ?? ""}</td><td>${e.day_st ?? ""}</td><td>${e.day_lc ?? ""}</td><td>${e.day_nd ?? ""}</td><td>${e.day_nd_bl ?? ""}</td><td>${e.day_notes ?? ""}</td>
+          <td class="totalcell">${e.day_total.toLocaleString()}</td>
+          <td><button type="button" class="danger small row-delete-btn" data-date="${e.entry_date}" title="Delete this day's entry">🗑</button></td>
+        </tr>
+      `).join("");
+      els.nightBody.innerHTML = entries.map(e => `
+        <tr data-date="${e.entry_date}">
+          <td><strong>${e.entry_date}</strong></td>
+          <td>${e.night_dsn ?? ""}</td><td>${e.night_st ?? ""}</td><td>${e.night_lc ?? ""}</td><td>${e.night_nd ?? ""}</td><td>${e.night_nd_bl ?? ""}</td><td>${e.night_notes ?? ""}</td>
+          <td>${e.running_total.toLocaleString()}</td>
+          <td><button type="button" class="danger small row-delete-btn" data-date="${e.entry_date}" title="Delete this day's entry">🗑</button></td>
+        </tr>
+      `).join("");
+    }
+  } catch (e) {
+    showToast("Failed to load data: " + e.message, "error");
+  }
+}
+
+// ---------- New-entry quick form (unchanged behaviour) ----------
+function openForm() {
+  els.entryForm.reset();
+  els.entryDate.value = new Date().toISOString().slice(0,10);
+  els.entryDate.disabled = false;
+  els.formTitle.textContent = "New Entry";
+  els.formPanel.style.display = "block";
+  els.formPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function closeForm() {
+  els.formPanel.style.display = "none";
+}
+
+els.entryForm.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const machineId = currentMachineId();
+  if (!machineId) { showToast("Add a machine first", "error"); return; }
+
+  const fd = new FormData(els.entryForm);
+  const body = { entry_date: els.entryDate.value };
+  for (const [key, val] of fd.entries()) {
+    if (key === "entry_date") continue;
+    if (val === "") { body[key] = null; continue; }
+    body[key] = NUMERIC_FIELDS.includes(key) ? Number(val) : val;
+  }
+
+  try {
+    await api(`/api/entries/${machineId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    showToast("Entry saved", "success");
+    closeForm();
+    const [y, m] = body.entry_date.split("-");
+    els.yearSelect.value = y;
+    els.monthSelect.value = Number(m);
+    await refresh();
+    await updateMachineStatus();
+  } catch (e) {
+    showToast("Save failed: " + e.message, "error");
+  }
+});
+
+els.newEntryBtn.addEventListener("click", openForm);
+els.cancelFormBtn.addEventListener("click", closeForm);
+
+// ---------- Full-page detail view (view -> edit -> save) ----------
+let detailState = { date: null, entry: null };
+
+function buildShiftGrid(container, prefix, entry, editing) {
+  container.innerHTML = FIELD_DEFS.map(f => {
+    const key = `${prefix}_${f.key}`;
+    const val = entry ? (entry[key] ?? "") : "";
+    return `
+      <div class="kv ${f.full ? "full" : ""}">
+        <label>${f.label}</label>
+        <div class="display-val" data-key="${key}">${val === "" ? "—" : val}</div>
+        <input type="${f.type}" name="${key}" value="${val}" ${editing ? "" : "tabindex=\"-1\""} />
+      </div>
+    `;
+  }).join("");
+}
+
+function renderDetail(date, entry, editing) {
+  const d = new Date(date + "T00:00:00");
+  els.detailWeekday.textContent = WEEKDAYS[d.getDay()];
+  els.detailDate.textContent = d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  buildShiftGrid(els.detailDayGrid, "day", entry, editing);
+  buildShiftGrid(els.detailNightGrid, "night", entry, editing);
+
+  els.detailPage.classList.toggle("editing", editing);
+  els.detailEditBtn.style.display = editing ? "none" : "inline-block";
+  els.detailSaveBtn.style.display = editing ? "inline-block" : "none";
+  els.detailCancelBtn.style.display = editing ? "inline-block" : "none";
+}
+
+async function openDetail(date) {
+  const machineId = currentMachineId();
+  if (!machineId) return;
+  try {
+    let entry = await api(`/api/entries/${machineId}/${date}`).catch(() => null);
+    detailState = { date, entry };
+    renderDetail(date, entry, false);
+    els.detailPage.classList.add("show");
+    window.scrollTo(0, 0);
+  } catch (e) {
+    showToast("Could not load entry: " + e.message, "error");
+  }
+}
+
+function closeDetail() {
+  els.detailPage.classList.remove("show", "editing");
+}
+
+async function deleteEntry(entryDate) {
+  const machineId = currentMachineId();
+  if (!machineId) return;
+  if (!confirm(`Delete the entry for ${entryDate}? This removes both the day and night shift data for that date.`)) return;
+  try {
+    await api(`/api/entries/${machineId}/${entryDate}`, { method: "DELETE" });
+    showToast("Entry deleted", "success");
+    await refresh();
+    if (entryDate === todayStr()) await updateMachineStatus();
+  } catch (e) {
+    showToast("Delete failed: " + e.message, "error");
+  }
+}
+
+function onEntryRowClick(ev) {
+  const deleteBtn = ev.target.closest(".row-delete-btn");
+  if (deleteBtn) {
+    ev.stopPropagation();
+    deleteEntry(deleteBtn.dataset.date);
+    return;
+  }
+  const row = ev.target.closest("tr");
+  if (!row) return;
+  openDetail(row.dataset.date);
+}
+els.dayBody.addEventListener("click", onEntryRowClick);
+els.nightBody.addEventListener("click", onEntryRowClick);
+
+els.detailBackBtn.addEventListener("click", async () => {
+  closeDetail();
+  await refresh();
+});
+
+els.detailEditBtn.addEventListener("click", () => {
+  renderDetail(detailState.date, detailState.entry, true);
+});
+
+els.detailCancelBtn.addEventListener("click", () => {
+  renderDetail(detailState.date, detailState.entry, false);
+});
+
+els.detailSaveBtn.addEventListener("click", async () => {
+  const machineId = currentMachineId();
+  if (!machineId) return;
+
+  const body = { entry_date: detailState.date };
+  const inputs = els.detailPage.querySelectorAll("input[name]");
+  inputs.forEach(input => {
+    const key = input.name;
+    const val = input.value;
+    body[key] = val === "" ? null : (NUMERIC_FIELDS.includes(key) ? Number(val) : val);
+  });
+
+  try {
+    const updated = await api(`/api/entries/${machineId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    detailState.entry = updated;
+    renderDetail(detailState.date, updated, false);
+    showToast("Changes saved", "success");
+    if (detailState.date === todayStr()) await updateMachineStatus();
+  } catch (e) {
+    showToast("Save failed: " + e.message, "error");
+  }
+});
+
+// ---------- Search / highlight a specific day ----------
+async function highlightDate(dateStr) {
+  if (!dateStr) return;
+  const [y, m] = dateStr.split("-");
+  els.yearSelect.value = y;
+  els.monthSelect.value = Number(m);
+  await refresh();
+
+  clearStatHighlight();
+  els.statCards.forEach(c => c.classList.add("day-highlight"));
+
+  const dayRow = els.dayBody.querySelector(`tr[data-date="${dateStr}"]`);
+  const nightRow = els.nightBody.querySelector(`tr[data-date="${dateStr}"]`);
+  els.dayBody.querySelectorAll("tr.row-highlight").forEach(r => r.classList.remove("row-highlight"));
+  els.nightBody.querySelectorAll("tr.row-highlight").forEach(r => r.classList.remove("row-highlight"));
+  if (dayRow || nightRow) {
+    if (dayRow) { dayRow.classList.add("row-highlight"); dayRow.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    if (nightRow) nightRow.classList.add("row-highlight");
+    showToast(`Showing ${dateStr}`, "success");
+  } else {
+    showToast(`No entry found for ${dateStr}`, "error");
+  }
+}
+
+els.searchBtn.addEventListener("click", () => highlightDate(els.searchDate.value));
+els.searchClearBtn.addEventListener("click", () => {
+  els.searchDate.value = "";
+  clearStatHighlight();
+  els.dayBody.querySelectorAll("tr.row-highlight").forEach(r => r.classList.remove("row-highlight"));
+  els.nightBody.querySelectorAll("tr.row-highlight").forEach(r => r.classList.remove("row-highlight"));
+});
+
+els.machineSelect.addEventListener("change", () => { refresh(); updateMachineStatus(); });
+els.yearSelect.addEventListener("change", refresh);
+els.monthSelect.addEventListener("change", refresh);
+
+els.addMachineBtn.addEventListener("click", async () => {
+  const name = els.newMachineName.value.trim();
+  if (!name) return;
+  try {
+    const machine = await api("/api/machines", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    els.newMachineName.value = "";
+    await loadMachines(machine.id);
+    await refresh();
+    await updateMachineStatus();
+    showToast("Machine added", "success");
+  } catch (e) {
+    showToast("Could not add machine: " + e.message, "error");
+  }
+});
+
+els.deleteMachineBtn.addEventListener("click", async () => {
+  const machineId = currentMachineId();
+  if (!machineId) return;
+  const machineName = els.machineSelect.options[els.machineSelect.selectedIndex]?.text ?? "this machine";
+  if (!confirm(`Delete "${machineName}" and ALL of its entries? This cannot be undone.`)) return;
+  try {
+    await api(`/api/machines/${machineId}`, { method: "DELETE" });
+    showToast("Machine deleted", "success");
+    await loadMachines();
+    await refresh();
+    await updateMachineStatus();
+  } catch (e) {
+    showToast("Could not delete machine: " + e.message, "error");
+  }
+});
+
+(async function init() {
+  setTodayDate();
+  populateYearMonth();
+  await checkApi();
+  await loadMachines();
+  await refresh();
+  await updateMachineStatus();
+})();
+</script>
+
+</body>
+</html>
