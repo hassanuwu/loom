@@ -1,8 +1,10 @@
-# Saurer Tracker
+# Loom · Saurer Tracker
 
 Production tracking system for a Saurer embroidery unit. It replaces the daily Excel sheets with one web app that the floor team and management can open from any phone or computer.
 
 **Live:** https://saurer-tracker.vercel.app
+
+<p align="center"><img src="https://github.com/user-attachments/assets/9736c4e0-983a-4d9c-8610-d911acbcd150" alt="Saurer Tracker homepage" width="100%"></p>
 
 ## What it does
 
